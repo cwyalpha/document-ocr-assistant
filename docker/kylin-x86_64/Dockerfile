@@ -1,17 +1,20 @@
-FROM macrosan/kylin:v10-sp1
+ARG LINUX_BASE_IMAGE=macrosan/kylin:v10-sp1
+FROM ${LINUX_BASE_IMAGE}
 
 ARG PYTHON_VERSION=3.12.13
 ARG PYTHON_SHA256=c08bc65a81971c1dd5783182826503369466c7e67374d1646519adf05207b684
+ARG LINUX_EXTRA_PACKAGES=""
 
 RUN test "$(uname -m)" = "x86_64" \
     && dnf -y install \
       bash binutils bzip2 bzip2-devel cpio curl dbus-libs expat-devel file \
       findutils fontconfig freetype gcc gcc-c++ gdbm-devel gzip libatomic \
-      libffi-devel libnsl2-devel libtirpc-devel libxkbcommon libxkbcommon-x11 \
+      libffi-devel libnsl2-devel libtirpc-devel \
+      libxkbcommon libxkbcommon-x11 \
       make mesa-libGL ncurses-devel openssl-devel readline-devel \
       rpm-build sqlite-devel tar tk-devel util-linux-devel which \
       xcb-util xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util-wm \
-      xz xz-devel zlib-devel \
+      xz xz-devel zlib-devel ${LINUX_EXTRA_PACKAGES} \
     && dnf clean all \
     && rm -rf /var/cache/dnf
 
@@ -44,8 +47,8 @@ RUN python3.12 -m pip install --upgrade pip setuptools wheel \
       "pyinstaller-hooks-contrib==2026.0" \
       "pytest>=7.4,<9"
 
-# LibreOffice's vendor x86_64 build links against Mozilla NSS.  Bundle these
-# Kylin-native libraries into the portable LibreOffice tree during packaging.
+# LibreOffice's vendor x86_64 build links against Mozilla NSS. Bundle the
+# target distribution's native libraries into the portable runtime.
 RUN dnf -y install nspr nss \
     && dnf clean all \
     && rm -rf /var/cache/dnf

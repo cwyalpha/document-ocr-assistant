@@ -23,14 +23,20 @@ case "$PLATFORM" in
   kylin-arm64)
     COMMAND=("$ROOT/scripts/build_kylin_arm64_docker.sh")
     ;;
+  uos-x86_64)
+    COMMAND=("$ROOT/scripts/build_uos_x86_64_docker.sh")
+    ;;
+  uos-arm64)
+    COMMAND=("$ROOT/scripts/build_uos_arm64_docker.sh")
+    ;;
   *)
-    echo "用法：$0 --platform macos|windows|kylin-x86_64|kylin-arm64" >&2
+    echo "用法：$0 --platform macos|windows|kylin-x86_64|kylin-arm64|uos-x86_64|uos-arm64" >&2
     exit 2
     ;;
 esac
 
 EDITIONS=(ocr full)
-if [ "$PLATFORM" = "kylin-arm64" ]; then
+if [ "$PLATFORM" = "kylin-arm64" ] || [ "$PLATFORM" = "uos-arm64" ]; then
   EDITIONS=(full)
 fi
 for edition in "${EDITIONS[@]}"; do

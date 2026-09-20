@@ -13,6 +13,7 @@ def office_text(platform_name: str, edition: str) -> str:
         "windows": "本包为完整版；DOC/DOCX/WPS 转换调用本机 Microsoft Word 或 WPS Office。",
         "kylin-x86_64": "本包为完整版；随包携带固定版本并校验哈希的 LibreOffice 7.6.x。",
         "kylin-arm64": "本包为完整版；随包携带已验证的 Kylin ARM64 LibreOffice 6.0.6.1。",
+        "uos-x86_64": "本包为完整版；随包携带固定版本并校验哈希的 LibreOffice 7.6.x。",
         "uos-arm64": "本包为完整版；随包携带已验证的 UOS ARM64 LibreOffice 6.4.7.2。",
     }[platform_name]
 
@@ -22,7 +23,7 @@ def main() -> int:
     parser.add_argument("output", type=Path)
     parser.add_argument(
         "--platform",
-        choices=("macos", "windows", "kylin-x86_64", "kylin-arm64", "uos-arm64"),
+        choices=("macos", "windows", "kylin-x86_64", "kylin-arm64", "uos-x86_64", "uos-arm64"),
         required=True,
     )
     parser.add_argument("--edition", choices=("ocr", "full"), required=True)
@@ -44,15 +45,16 @@ def main() -> int:
             "3. 截图识别需要“录屏与系统录音”权限；授权后完全退出并重新启动应用。",
             "4. 本构建仅支持 Apple Silicon arm64（M 系列 Mac）。",
         ]
-    elif args.platform == "kylin-x86_64":
+    elif args.platform in {"kylin-x86_64", "uos-x86_64"}:
         executable = "文档OCR助手OCR版" if args.edition == "ocr" else "文档OCR助手完整版"
+        system_name = "Kylin V10" if args.platform == "kylin-x86_64" else "统信 UOS V20"
         lines += [
             "",
             f"图形界面：解压完整 tar.gz 后，双击根目录中的“{executable}”。",
             f"命令行：./{executable} --cli input.pdf -o ./ocr-output",
             "快捷方式：运行“安装快捷方式.sh”，会在当前用户的应用菜单中创建入口。",
             "便携使用：整个解压目录可移动；不能只复制主程序，必须保留 _internal、models、bin、assets 等附件目录。",
-            "本构建仅支持 Kylin V10 x86_64，同时包含图形界面和命令行工具。",
+            f"本构建仅支持 {system_name} x86_64，同时包含图形界面和命令行工具。",
         ]
     elif args.platform == "kylin-arm64":
         executable = "文档OCR助手OCR版" if args.edition == "ocr" else "文档OCR助手完整版"

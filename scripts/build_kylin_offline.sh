@@ -3,6 +3,11 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="0.2.0"
+TARGET_SYSTEM="${DOCUMENT_OCR_TARGET_SYSTEM:-Kylin}"
+TARGET_PLATFORM="${DOCUMENT_OCR_TARGET_PLATFORM:-kylin-v10}"
+TARGET_KEY="${DOCUMENT_OCR_TARGET_KEY:-kylin-x86_64}"
+TARGET_README_PLATFORM="${DOCUMENT_OCR_TARGET_README_PLATFORM:-kylin-x86_64}"
+TARGET_SMOKE_LABEL="${DOCUMENT_OCR_TARGET_SMOKE_LABEL:-Kylin x86_64}"
 EDITION="full"
 if [ "${1:-}" = "--edition" ]; then
   EDITION="${2:-}"
@@ -20,13 +25,14 @@ BUILD_VENV="${OCR_BUILD_VENV:-$ROOT/.build-venv}"
 CACHE_DIR="$ROOT/.build-cache"
 TABLE_MODEL="${DOCUMENT_OCR_TABLE_MODEL:-$CACHE_DIR/slanet-plus.onnx}"
 ORIENTATION_MODEL="$CACHE_DIR/orientation/rapid_orientation.onnx"
-PACKAGE_NAME="document-ocr-assistant-$VERSION-kylin-v10-x86_64-$EDITION"
+PACKAGE_NAME="document-ocr-assistant-$VERSION-$TARGET_KEY-$EDITION"
 PACKAGE_ROOT="$ROOT/dist/$PACKAGE_NAME"
 ARCHIVE_FILE="$ROOT/dist/$PACKAGE_NAME.tar.gz"
-BUILD_INFO="$ROOT/build/kylin-x86_64/metadata/$EDITION/build-info.json"
+CHECKSUM_PATH="$ROOT/dist/SHA256SUMS-$TARGET_KEY-$EDITION.txt"
+BUILD_INFO="$ROOT/build/$TARGET_KEY/metadata/$EDITION/build-info.json"
 
 if [ "$(uname -s)" != "Linux" ] || [ "$(uname -m)" != "x86_64" ]; then
-  echo "[error] 请在 Kylin/Linux x86_64 中执行本脚本。" >&2
+  echo "[error] 请在 $TARGET_SYSTEM/Linux x86_64 中执行本脚本。" >&2
   exit 2
 fi
 if [ ! -d "$COMPONENTS_DIR" ]; then
@@ -34,7 +40,7 @@ if [ ! -d "$COMPONENTS_DIR" ]; then
   exit 2
 fi
 if ! command -v objdump >/dev/null 2>&1; then
-  echo "[error] 构建机缺少 objdump，请安装 Kylin 的 binutils 构建包。" >&2
+  echo "[error] 构建机缺少 objdump，请安装 $TARGET_SYSTEM 的 binutils 构建包。" >&2
   exit 2
 fi
 if ! "$PYTHON_BIN" -c 'import sys; raise SystemExit(not ((3, 10) <= sys.version_info[:2] <= (3, 12)))'; then
@@ -68,10 +74,10 @@ fi
 QT_QPA_PLATFORM=offscreen "$PYTHON" -m pytest -q
 
 rm -rf "$ROOT/build/pyinstaller" "$ROOT/dist/$APP_NAME" "$PACKAGE_ROOT"
-rm -f "$ARCHIVE_FILE" "$ROOT/dist/SHA256SUMS-kylin-x86_64-$EDITION.txt"
+rm -f "$ARCHIVE_FILE" "$CHECKSUM_PATH"
 mkdir -p "$PACKAGE_ROOT"
 "$PYTHON" "$ROOT/scripts/write_build_info.py" "$BUILD_INFO" \
-  --edition "$EDITION" --version "$VERSION" --platform kylin-v10 --architecture x86_64
+  --edition "$EDITION" --version "$VERSION" --platform "$TARGET_PLATFORM" --architecture x86_64
 DOCUMENT_OCR_BUILD_EDITION="$EDITION" \
 DOCUMENT_OCR_BUILD_INFO="$BUILD_INFO" \
 DOCUMENT_OCR_BUILD_VERSION="$VERSION" \
@@ -89,6 +95,34 @@ cp "$ROOT/assets/app-icon.svg" "$PACKAGE_ROOT/assets/app-icon.svg"
 cp "$ROOT/packaging/安装快捷方式.sh" "$PACKAGE_ROOT/安装快捷方式.sh"
 chmod +x "$PACKAGE_ROOT/$APP_NAME" "$PACKAGE_ROOT/安装快捷方式.sh"
 
+# PyInstaller intentionally excludes many system libraries. Bundle the small
+# XCB/OpenGL runtime set needed by Qt and OpenCV so the portable package also
+# starts on a minimal UOS/Kylin installation instead of relying on the build
+# container to mask missing desktop dependencies.
+LINUX_DESKTOP_LIBRARIES=(
+  libGL.so.1
+  libGLX.so.0
+  libGLdispatch.so.0
+  libEGL.so.1
+  libSM.so.6
+  libICE.so.6
+  libxkbcommon-x11.so.0
+  libxkbcommon.so.0
+  libxcb-cursor.so.0
+  libxcb-icccm.so.4
+  libxcb-image.so.0
+  libxcb-keysyms.so.1
+  libxcb-render-util.so.0
+)
+for runtime_library in "${LINUX_DESKTOP_LIBRARIES[@]}"; do
+  source_library="/usr/lib64/$runtime_library"
+  if [ ! -e "$source_library" ]; then
+    echo "[warn] 构建环境未提供可选桌面运行库：$source_library" >&2
+    continue
+  fi
+  cp -L "$source_library" "$PACKAGE_ROOT/_internal/$runtime_library"
+done
+
 COMPONENT_ARGS=(
   --components-dir "$COMPONENTS_DIR"
   --output-root "$PACKAGE_ROOT"
@@ -101,7 +135,7 @@ fi
 "$PYTHON" "$ROOT/scripts/prepare_offline_components.py" "${COMPONENT_ARGS[@]}"
 
 "$PYTHON" "$ROOT/scripts/write_package_readme.py" "$PACKAGE_ROOT/使用说明.txt" \
-  --platform kylin-x86_64 --edition "$EDITION"
+  --platform "$TARGET_README_PLATFORM" --edition "$EDITION"
 
 MAIN_EXECUTABLE="$PACKAGE_ROOT/$APP_NAME"
 REQUIRED_PORTABLE_PATHS=(
@@ -121,24 +155,24 @@ if [ "$EDITION" = "full" ]; then
 fi
 for required_path in "${REQUIRED_PORTABLE_PATHS[@]}"; do
   if [ ! -e "$required_path" ]; then
-    echo "[error] Kylin 绿色版缺少必要文件：$required_path" >&2
+    echo "[error] $TARGET_SYSTEM 绿色版缺少必要文件：$required_path" >&2
     exit 1
   fi
 done
 if [ -d "$PACKAGE_ROOT/app" ]; then
-  echo "[error] Kylin 绿色版不应再包含 app 子目录。" >&2
+  echo "[error] $TARGET_SYSTEM 绿色版不应再包含 app 子目录。" >&2
   exit 1
 fi
 if find "$PACKAGE_ROOT" -maxdepth 1 -type f -name '启动*.sh' | grep -q .; then
-  echo "[error] Kylin 绿色版不应依赖启动脚本。" >&2
+  echo "[error] $TARGET_SYSTEM 绿色版不应依赖启动脚本。" >&2
   exit 1
 fi
 VERSION_OUTPUT="$("$MAIN_EXECUTABLE" --cli --version)"
-if [[ "$VERSION_OUTPUT" != *"($EDITION, kylin-v10, x86_64)"* ]]; then
+if [[ "$VERSION_OUTPUT" != *"($EDITION, $TARGET_PLATFORM, x86_64)"* ]]; then
   echo "[error] 冻结程序 build metadata 不正确：$VERSION_OUTPUT" >&2
   exit 1
 fi
-SMOKE_ROOT="$ROOT/build/kylin-x86_64/smoke-$EDITION"
+SMOKE_ROOT="$ROOT/build/$TARGET_KEY/smoke-$EDITION"
 rm -rf "$SMOKE_ROOT"
 mkdir -p "$SMOKE_ROOT"
 "$PYTHON" "$ROOT/scripts/create_windows_smoke_input.py" "$SMOKE_ROOT/ocr.png"
@@ -160,13 +194,14 @@ for source_angle, correction in {0: 0, 90: 270, 180: 180, 270: 90}.items():
     report = json.loads((root / f"orientation-{source_angle}.json").read_text(encoding="utf-8"))
     actual = report[0]["metadata"]["pages"][0]["applied_angle"]
     if actual != correction:
-        raise SystemExit(f"Kylin x86_64 orientation mismatch: {source_angle=} {correction=} {actual=}")
+        raise SystemExit(f"Linux x86_64 orientation mismatch: {source_angle=} {correction=} {actual=}")
 PY
-"$PYTHON" "$ROOT/scripts/create_office_smoke_input.py" "$SMOKE_ROOT/office.docx"
+"$PYTHON" "$ROOT/scripts/create_office_smoke_input.py" "$SMOKE_ROOT/office.docx" \
+  --platform-label "$TARGET_SMOKE_LABEL"
 if [ "$EDITION" = "full" ]; then
   "$MAIN_EXECUTABLE" --cli "$SMOKE_ROOT/office.docx" \
     -o "$SMOKE_ROOT/office-output" --no-table
-  grep -R -q 'Kylin ARM64 LibreOffice bundled conversion test' "$SMOKE_ROOT/office-output"
+  grep -R -Fq "$TARGET_SMOKE_LABEL LibreOffice bundled conversion test" "$SMOKE_ROOT/office-output"
 else
   set +e
   REFUSAL="$("$MAIN_EXECUTABLE" --cli "$SMOKE_ROOT/office.docx" --no-table 2>&1)"
@@ -191,19 +226,20 @@ tar -czf "$ARCHIVE_FILE" -C "$ROOT/dist" "$PACKAGE_NAME"
 # validate the actual UTF-8 executable and helper script paths.
 ARCHIVE_NAMES="$(tar --quoting-style=literal -tzf "$ARCHIVE_FILE")"
 if ! grep -Fxq "$PACKAGE_NAME/$APP_NAME" <<<"$ARCHIVE_NAMES"; then
-  echo "[error] Kylin 绿色版压缩包根目录缺少主程序。" >&2
+  echo "[error] $TARGET_SYSTEM 绿色版压缩包根目录缺少主程序。" >&2
   exit 1
 fi
 if grep -q "^$PACKAGE_NAME/app/" <<<"$ARCHIVE_NAMES"; then
-  echo "[error] Kylin 绿色版压缩包不应包含 app 子目录。" >&2
+  echo "[error] $TARGET_SYSTEM 绿色版压缩包不应包含 app 子目录。" >&2
   exit 1
 fi
 if grep -Eq "^$PACKAGE_NAME/启动.*\.sh$" <<<"$ARCHIVE_NAMES"; then
-  echo "[error] Kylin 绿色版压缩包不应依赖启动脚本。" >&2
+  echo "[error] $TARGET_SYSTEM 绿色版压缩包不应依赖启动脚本。" >&2
   exit 1
 fi
 ARCHIVE_SHA256="$(sha256sum "$ARCHIVE_FILE" | awk '{print $1}')"
+printf '%s  %s\n' "$ARCHIVE_SHA256" "$(basename "$ARCHIVE_FILE")" > "$CHECKSUM_PATH"
 
 echo "[done] 目录包：$PACKAGE_ROOT"
 echo "[done] 绿色版压缩包：$ARCHIVE_FILE"
-echo "[done] SHA-256：$ARCHIVE_SHA256"
+echo "[done] SHA-256：$CHECKSUM_PATH"
