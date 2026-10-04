@@ -6,7 +6,13 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PIL import Image
-from document_ocr_assistant.qt import QApplication, QTableWidgetItem
+from document_ocr_assistant.qt import (
+    QApplication,
+    QFont,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
 from document_ocr_assistant.models import InputItem, InputKind, OcrBlock, TaskRecord
 from document_ocr_assistant.settings import AppSettings, SettingsStore
@@ -62,4 +68,43 @@ def test_review_tabs_preview_pagination_and_settings_persistence(tmp_path: Path)
     assert SettingsStore(settings_path).load().include_page_numbers is True
     assert SettingsStore(settings_path).load().remove_pdf_page_numbers is True
     page.close()
+    app.processEvents()
+
+
+def test_advanced_settings_controls_are_not_vertically_compressed(tmp_path: Path) -> None:
+    app = QApplication.instance() or QApplication([])
+    host = QWidget()
+    host.setFixedSize(1162, 860)
+    layout = QVBoxLayout(host)
+    layout.setContentsMargins(0, 0, 0, 0)
+    page = BatchPage(AppSettings(), SettingsStore(tmp_path / "settings.json"))
+    page.setFont(QFont(page.font().family(), 11))
+    layout.addWidget(page)
+    host.show()
+    page.advanced_button.click()
+    app.processEvents()
+
+    advanced_controls = (
+        page.pdf_dpi,
+        page.max_side_len,
+        page.det_limit_side_len,
+        page.det_thresh,
+        page.det_box_thresh,
+        page.det_unclip_ratio,
+        page.text_score,
+        page.rec_batch_size,
+        page.cpu_threads,
+        page.include_page_numbers,
+        page.remove_pdf_page_numbers,
+    )
+    assert page.advanced_dialog.isVisible()
+    assert page.advanced_frame.height() >= page.advanced_frame.minimumSizeHint().height()
+    for control in advanced_controls:
+        assert control.height() >= control.minimumSizeHint().height()
+        top_left = control.mapTo(page.advanced_dialog, control.rect().topLeft())
+        bottom_right = control.mapTo(page.advanced_dialog, control.rect().bottomRight())
+        assert page.advanced_dialog.rect().contains(top_left)
+        assert page.advanced_dialog.rect().contains(bottom_right)
+
+    host.close()
     app.processEvents()

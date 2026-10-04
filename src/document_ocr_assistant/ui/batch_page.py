@@ -17,9 +17,12 @@ from ..qt import (
     QApplication,
     QCheckBox,
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
     QDoubleSpinBox,
     QFileDialog,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -478,9 +481,9 @@ class BatchPage(QWidget):
         splitter.setStretchFactor(1, 2)
         root.addWidget(splitter, 1)
 
-        options_card = QFrame()
-        options_card.setObjectName("SettingsCard")
-        options_layout = QVBoxLayout(options_card)
+        self.options_card = QFrame()
+        self.options_card.setObjectName("SettingsCard")
+        options_layout = QVBoxLayout(self.options_card)
         options_layout.setContentsMargins(14, 10, 14, 10)
         options_layout.setSpacing(8)
         output_row = QHBoxLayout()
@@ -571,7 +574,6 @@ class BatchPage(QWidget):
         detail_row.addWidget(self.textline_orientation)
         detail_row.addWidget(self.copy_unconverted_files)
         self.advanced_button = QPushButton("高级设置…")
-        self.advanced_button.setCheckable(True)
         detail_row.addStretch()
         detail_row.addWidget(self.advanced_button)
         options_layout.addLayout(output_row)
@@ -580,8 +582,10 @@ class BatchPage(QWidget):
 
         self.advanced_frame = QFrame()
         advanced_layout = QVBoxLayout(self.advanced_frame)
-        advanced_layout.setContentsMargins(0, 6, 0, 0)
-        advanced_row = QHBoxLayout()
+        advanced_layout.setContentsMargins(12, 12, 12, 12)
+        advanced_grid = QGridLayout()
+        advanced_grid.setHorizontalSpacing(16)
+        advanced_grid.setVerticalSpacing(12)
         self.pdf_dpi = QSpinBox()
         self.pdf_dpi.setRange(72, 600)
         self.pdf_dpi.setValue(self.settings.pdf_dpi)
@@ -616,7 +620,7 @@ class BatchPage(QWidget):
             "默认关闭。开启后，从识别文字、TXT、Markdown 和可搜索 PDF 文字层中"
             "移除页顶或页底的页码，不修改页面上肉眼可见的内容。"
         )
-        for label, widget in (
+        for index, (label, widget) in enumerate((
             ("PDF DPI", self.pdf_dpi),
             ("图像长边", self.max_side_len),
             ("检测边长", self.det_limit_side_len),
@@ -626,18 +630,26 @@ class BatchPage(QWidget):
             ("输出置信度", self.text_score),
             ("识别批次", self.rec_batch_size),
             ("CPU线程", self.cpu_threads),
-        ):
+        )):
             group = QVBoxLayout()
             caption = QLabel(label)
             caption.setObjectName("Muted")
             group.addWidget(caption)
             group.addWidget(widget)
-            advanced_row.addLayout(group)
-        advanced_layout.addLayout(advanced_row)
+            advanced_grid.addLayout(group, index // 3, index % 3)
+        advanced_layout.addLayout(advanced_grid)
         advanced_layout.addWidget(self.include_page_numbers)
         advanced_layout.addWidget(self.remove_pdf_page_numbers)
-        self.advanced_frame.setVisible(False)
-        self.advanced_button.toggled.connect(self.advanced_frame.setVisible)
+        self.advanced_dialog = QDialog(self)
+        self.advanced_dialog.setWindowTitle("高级设置")
+        self.advanced_dialog.setMinimumWidth(560)
+        dialog_layout = QVBoxLayout(self.advanced_dialog)
+        dialog_layout.addWidget(self.advanced_frame)
+        dialog_buttons = QDialogButtonBox(QDialogButtonBox.Close)
+        dialog_buttons.button(QDialogButtonBox.Close).setText("关闭")
+        dialog_buttons.rejected.connect(self.advanced_dialog.close)
+        dialog_layout.addWidget(dialog_buttons)
+        self.advanced_button.clicked.connect(self._show_advanced_settings)
         for widget in (
             self.pdf_dpi,
             self.max_side_len,
@@ -650,8 +662,7 @@ class BatchPage(QWidget):
             self.cpu_threads,
         ):
             widget.valueChanged.connect(lambda _value: self._mark_custom_preset())
-        options_layout.addWidget(self.advanced_frame)
-        root.addWidget(options_card)
+        root.addWidget(self.options_card)
 
         action_row = QHBoxLayout()
         self.status_label = QLabel("准备就绪")
@@ -671,6 +682,15 @@ class BatchPage(QWidget):
         action_row.addWidget(self.start_button)
         root.addLayout(action_row)
         self._update_copy_option_state()
+
+    @Slot()
+    def _show_advanced_settings(self) -> None:
+        # A separate, content-sized window prevents the main page from
+        # compressing controls under taller fonts or display scaling.
+        self.advanced_dialog.adjustSize()
+        self.advanced_dialog.show()
+        self.advanced_dialog.raise_()
+        self.advanced_dialog.activateWindow()
 
     @Slot()
     def _mark_custom_preset(self) -> None:
