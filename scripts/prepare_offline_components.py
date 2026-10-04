@@ -153,6 +153,28 @@ def _find_libreoffice_bundles(components: Path) -> tuple[Path, Path | None]:
     return main, language if language.is_file() else None
 
 
+def install_portable_soffice_wrapper(destination: Path) -> Path:
+    """Make the vendor launcher resolve libraries from the portable package."""
+    program = destination / "program"
+    soffice = program / "soffice"
+    vendor_launcher = program / "soffice.vendor"
+    if vendor_launcher.exists():
+        vendor_launcher.unlink()
+    soffice.rename(vendor_launcher)
+    soffice.write_text(
+        """#!/bin/sh
+set -eu
+HERE=$(CDPATH= cd -P "$(dirname "$0")" && pwd)
+PACKAGE_ROOT=$(CDPATH= cd -P "$HERE/../../.." && pwd)
+export LD_LIBRARY_PATH="$PACKAGE_ROOT/_internal:$HERE${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec "$HERE/soffice.vendor" "$@"
+""",
+        encoding="utf-8",
+    )
+    soffice.chmod(soffice.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    return soffice
+
+
 def install_libreoffice(components: Path, output_root: Path) -> Path:
     main, language = _find_libreoffice_bundles(components)
     destination = output_root / "bin" / "libreoffice"
@@ -188,7 +210,12 @@ def install_libreoffice(components: Path, output_root: Path) -> Path:
             executable.chmod(
                 executable.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
             )
-    library_sources = (Path("/usr/lib64"), Path("/lib64"))
+    library_sources = (
+        Path("/usr/lib64"),
+        Path("/lib64"),
+        Path("/usr/lib/x86_64-linux-gnu"),
+        Path("/lib/x86_64-linux-gnu"),
+    )
     missing: list[str] = []
     copied: set[str] = set()
     for name in (*LIBREOFFICE_NSS_REQUIRED, *LIBREOFFICE_NSS_OPTIONAL):
@@ -204,10 +231,10 @@ def install_libreoffice(components: Path, output_root: Path) -> Path:
         copied.add(name)
     if missing:
         raise RuntimeError(
-            "Kylin NSS runtime is incomplete; missing: " + ", ".join(sorted(missing))
+            "Linux NSS runtime is incomplete; missing: " + ", ".join(sorted(missing))
         )
-    print(f"[offline] Kylin NSS runtime -> {len(copied)} libraries")
-    soffice = destination / "program" / "soffice"
+    print(f"[offline] Linux NSS runtime -> {len(copied)} libraries")
+    soffice = install_portable_soffice_wrapper(destination)
     if not soffice.is_file():
         raise RuntimeError("Bundled soffice executable is missing")
     print(f"[offline] LibreOffice -> {soffice}")

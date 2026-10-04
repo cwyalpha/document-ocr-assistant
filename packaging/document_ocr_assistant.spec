@@ -32,6 +32,7 @@ datas += without_bundled_models(collect_data_files("rapid_table"))
 if BUILD_INFO:
     datas += [(BUILD_INFO, ".")]
 hiddenimports = collect_submodules("rapidocr") + collect_submodules("rapid_table")
+hiddenimports += collect_submodules("platformdirs")
 excludes = ["paddle", "paddleocr", "torch", "tensorflow"]
 if QT_BINDING == "PySide2":
     excludes += ["PySide6"]

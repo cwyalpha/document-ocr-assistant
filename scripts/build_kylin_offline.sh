@@ -115,9 +115,17 @@ LINUX_DESKTOP_LIBRARIES=(
   libxcb-render-util.so.0
 )
 for runtime_library in "${LINUX_DESKTOP_LIBRARIES[@]}"; do
-  source_library="/usr/lib64/$runtime_library"
-  if [ ! -e "$source_library" ]; then
-    echo "[warn] 构建环境未提供可选桌面运行库：$source_library" >&2
+  source_library=""
+  for library_directory in \
+    /usr/lib64 /lib64 /usr/local/lib /usr/local/lib64 \
+    /usr/lib/x86_64-linux-gnu /lib/x86_64-linux-gnu; do
+    if [ -e "$library_directory/$runtime_library" ]; then
+      source_library="$library_directory/$runtime_library"
+      break
+    fi
+  done
+  if [ -z "$source_library" ]; then
+    echo "[warn] 构建环境未提供可选桌面运行库：$runtime_library" >&2
     continue
   fi
   cp -L "$source_library" "$PACKAGE_ROOT/_internal/$runtime_library"
@@ -133,6 +141,9 @@ if [ "$EDITION" = "ocr" ]; then
   COMPONENT_ARGS+=(--skip-libreoffice)
 fi
 "$PYTHON" "$ROOT/scripts/prepare_offline_components.py" "${COMPONENT_ARGS[@]}"
+if [ "${DOCUMENT_OCR_BUNDLE_LINUX_RUNTIME:-0}" = "1" ]; then
+  "$PYTHON" "$ROOT/scripts/bundle_linux_runtime.py" "$PACKAGE_ROOT"
+fi
 
 "$PYTHON" "$ROOT/scripts/write_package_readme.py" "$PACKAGE_ROOT/使用说明.txt" \
   --platform "$TARGET_README_PLATFORM" --edition "$EDITION"

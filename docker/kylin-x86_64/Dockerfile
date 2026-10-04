@@ -53,4 +53,23 @@ RUN dnf -y install nspr nss \
     && dnf clean all \
     && rm -rf /var/cache/dnf
 
+# Qt 6.5+ requires xcb-cursor even for non-OpenGL desktop windows.  The V10
+# repositories do not consistently provide its runtime package, so compile a
+# pinned upstream release against the target distribution's glibc baseline.
+RUN dnf -y install m4 pkgconf libxcb-devel \
+      xcb-util-image-devel xcb-util-renderutil-devel \
+    && curl -fsSLo /tmp/xcb-util-cursor.tar.xz \
+      https://xorg.freedesktop.org/archive/individual/lib/xcb-util-cursor-0.1.4.tar.xz \
+    && echo "28dcfe90bcab7b3561abe0dd58eb6832aa9cc77cfe42fcdfa4ebe20d605231fb  /tmp/xcb-util-cursor.tar.xz" | sha256sum -c - \
+    && mkdir /tmp/xcb-cursor-source \
+    && tar -xJf /tmp/xcb-util-cursor.tar.xz -C /tmp/xcb-cursor-source --strip-components=1 \
+    && cd /tmp/xcb-cursor-source \
+    && ./configure --prefix=/usr/local \
+    && make -j"$(getconf _NPROCESSORS_ONLN)" \
+    && make install \
+    && echo /usr/local/lib > /etc/ld.so.conf.d/document-ocr-cursor.conf \
+    && ldconfig \
+    && dnf clean all \
+    && rm -rf /tmp/xcb-cursor-source /tmp/xcb-util-cursor.tar.xz /var/cache/dnf
+
 WORKDIR /workspace

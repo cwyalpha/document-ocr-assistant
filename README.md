@@ -54,8 +54,9 @@
 | Kylin V10 | ARM64 / aarch64 | 图形界面、命令行 |
 | 统信 UOS V20 | x86_64 | 图形界面、命令行、随包 LibreOffice |
 | 统信 UOS V20 | ARM64 / aarch64 | 图形界面、命令行、随包 LibreOffice |
+| Ubuntu 24.04+ | x86_64 | 图形界面、命令行、随包 LibreOffice |
 
-Windows、Kylin 和 UOS 的 x86 均指 64 位 x86_64，不提供 32 位版本。UOS 的构建与验收方法见 [统信 UOS V20 x86_64 构建说明](docs/UOS_X86_64_DOCKER_TEST.md) 和 [统信 UOS V20 ARM64 构建说明](docs/UOS_ARM64_DOCKER_TEST.md)。
+Windows、Kylin、UOS 和 Ubuntu 的 x86 均指 64 位 x86_64，不提供 32 位版本。Ubuntu 的构建与验收方法见 [Ubuntu 24.04+ x86_64 构建说明](docs/UBUNTU_X86_64_DOCKER_TEST.md)；UOS 的构建与验收方法见 [统信 UOS V20 x86_64 构建说明](docs/UOS_X86_64_DOCKER_TEST.md) 和 [统信 UOS V20 ARM64 构建说明](docs/UOS_ARM64_DOCKER_TEST.md)。
 
 ## 识别引擎与隐私
 

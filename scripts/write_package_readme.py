@@ -15,6 +15,7 @@ def office_text(platform_name: str, edition: str) -> str:
         "kylin-arm64": "本包为完整版；随包携带已验证的 Kylin ARM64 LibreOffice 6.0.6.1。",
         "uos-x86_64": "本包为完整版；随包携带固定版本并校验哈希的 LibreOffice 7.6.x。",
         "uos-arm64": "本包为完整版；随包携带已验证的 UOS ARM64 LibreOffice 6.4.7.2。",
+        "ubuntu-x86_64": "本包为完整版；随包携带固定版本并校验哈希的 LibreOffice 7.6.x。",
     }[platform_name]
 
 
@@ -23,7 +24,7 @@ def main() -> int:
     parser.add_argument("output", type=Path)
     parser.add_argument(
         "--platform",
-        choices=("macos", "windows", "kylin-x86_64", "kylin-arm64", "uos-x86_64", "uos-arm64"),
+        choices=("macos", "windows", "kylin-x86_64", "kylin-arm64", "uos-x86_64", "uos-arm64", "ubuntu-x86_64"),
         required=True,
     )
     parser.add_argument("--edition", choices=("ocr", "full"), required=True)
@@ -45,9 +46,14 @@ def main() -> int:
             "3. 截图识别需要“录屏与系统录音”权限；授权后完全退出并重新启动应用。",
             "4. 本构建仅支持 Apple Silicon arm64（M 系列 Mac）。",
         ]
-    elif args.platform in {"kylin-x86_64", "uos-x86_64"}:
+    elif args.platform in {"kylin-x86_64", "uos-x86_64", "ubuntu-x86_64"}:
         executable = "文档OCR助手OCR版" if args.edition == "ocr" else "文档OCR助手完整版"
-        system_name = "Kylin V10" if args.platform == "kylin-x86_64" else "统信 UOS V20"
+        system_names = {
+            "kylin-x86_64": "Kylin V10",
+            "uos-x86_64": "统信 UOS V20",
+            "ubuntu-x86_64": "Ubuntu 24.04 或更新的兼容版本",
+        }
+        system_name = system_names[args.platform]
         lines += [
             "",
             f"图形界面：解压完整 tar.gz 后，双击根目录中的“{executable}”。",
